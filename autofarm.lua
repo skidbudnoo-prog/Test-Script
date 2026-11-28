@@ -1,11 +1,30 @@
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local LocalPlayer = Players.LocalPlayer
 if not LocalPlayer then return end
 
+pcall(function()
+    local thrown = workspace:FindFirstChild("Thrown")
+    if thrown then
+        thrown:Destroy()
+    end
+end)
+
+pcall(function()
+    local resources = ReplicatedStorage:FindFirstChild("Resources")
+    if resources then
+        resources:Destroy()
+    end
+end)
+
 local SharedEnv = (typeof(getgenv) == "function" and getgenv()) or _G
+if SharedEnv.KillCaps == nil then
+    SharedEnv.KillCaps = 0
+end
+local KillCaps = math.max(0, math.floor(tonumber(SharedEnv.KillCaps) or 0))
 
 local function CleanUsername(value)
     if typeof(value) ~= "string" then return nil end
@@ -30,27 +49,19 @@ end
 local Config = {
     MainPosition = Vector3.new(286, 440, 474),
     AltPosition = Vector3.new(285, 440, 470),
-
     DisableAltCollisions = true,
-
     AutoEmoteAndSwitch = true,
     AutoScriptURL = "https://raw.githubusercontent.com/REES-oss/Loaders/refs/heads/main/auto.luau",
-
     KillCounter = true,
     PositionCheckInterval = 0.5,
-
     SkillKey = Enum.KeyCode.Four,
     MobileSkillName = "Jet Dive",
     MobileButtonSearchTimeout = 8,
-
     SkillWaitBeforeReset = 2.9,
     CycleWaitAfterMainSpawn = 3.2,
     KeyPressDuration = 0.12,
 }
 
--- Mobile is detected separately from PC.
--- Touch-only devices use the mobile button.
--- Devices with a physical keyboard use the PC key method.
 local IsMobile = UserInputService.TouchEnabled
     and not UserInputService.KeyboardEnabled
 
@@ -79,12 +90,12 @@ for _, username in ipairs(AltAccounts) do
 end
 
 if not IsMain and not IsAlt then
-    warn("[Farm] Account is not configured")
+    warn("[FARM] ACCOUNT IS NOT CONFIGURED")
     return
 end
 
 if IsMain and #AltAccounts == 0 then
-    warn("[Farm] No alt accounts configured")
+    warn("[FARM] NO ALT ACCOUNTS CONFIGURED")
     return
 end
 
@@ -96,6 +107,21 @@ local RootPart
 local CharacterReady = false
 local CharacterGeneration = 0
 local CollisionConnection
+
+local FarmedKills = 0
+local AltDeathCount = 0
+local FarmOverlayLabel = nil
+local CountedDeathHumanoids = {}
+
+local function UpdateFarmDisplay()
+    if not FarmOverlayLabel then return end
+
+    if IsMain then
+        FarmOverlayLabel.Text = "FARMED KILLS: " .. tostring(FarmedKills)
+    elseif IsAlt then
+        FarmOverlayLabel.Text = "DEATHS: " .. tostring(AltDeathCount)
+    end
+end
 
 local function GetCharacterComponents()
     local char = LocalPlayer.Character
@@ -131,10 +157,6 @@ local function WaitForLocalCharacter(timeout)
     return false
 end
 
---==================================================
--- DIRECT CHARACTER RESET
---==================================================
-
 local function RequestLocalReset()
     local char, humanoid = GetCharacterComponents()
     if not char or not humanoid then return false end
@@ -145,10 +167,6 @@ local function RequestLocalReset()
 
     return success
 end
-
---==================================================
--- MOBILE SKILL BUTTON DETECTION
---==================================================
 
 local function NormalizeSkillText(value)
     if typeof(value) ~= "string" then
@@ -236,7 +254,7 @@ local function ActivateMobileSkill4()
     until os.clock() - started >= Config.MobileButtonSearchTimeout
 
     if not button then
-        warn("[Farm] Mobile Jet Dive button was not found")
+        warn("[FARM] MOBILE JET DIVE BUTTON WAS NOT FOUND")
         return false
     end
 
@@ -245,16 +263,12 @@ local function ActivateMobileSkill4()
     end)
 
     if not success then
-        warn("[Farm] Mobile Jet Dive activation failed:", err)
+        warn("[FARM] MOBILE JET DIVE ACTIVATION FAILED:", err)
         return false
     end
 
     return true
 end
-
---==================================================
--- MAIN SKILL 4
---==================================================
 
 local function PressSkill4()
     if not IsMain then return false end
@@ -262,14 +276,10 @@ local function PressSkill4()
     local char, humanoid = GetCharacterComponents()
     if not char or not humanoid then return false end
 
-    -- MOBILE ONLY:
-    -- Activate the actual Jet Dive on-screen button.
     if IsMobile then
         return ActivateMobileSkill4()
     end
 
-    -- PC ONLY:
-    -- Keep the original keyboard activation.
     local success, err = pcall(function()
         local VirtualInputManager = game:GetService("VirtualInputManager")
 
@@ -291,16 +301,12 @@ local function PressSkill4()
     end)
 
     if not success then
-        warn("[Farm] PC Skill 4 input failed:", err)
+        warn("[FARM] PC SKILL 4 INPUT FAILED:", err)
         return false
     end
 
     return true
 end
-
---==================================================
--- ALT COLLISION HANDLING
---==================================================
 
 local function DisableCollisions(char)
     if not IsAlt or not Config.DisableAltCollisions then return end
@@ -322,10 +328,6 @@ local function DisableCollisions(char)
 
     CollisionConnection = char.DescendantAdded:Connect(ApplyCollision)
 end
-
---==================================================
--- MAIN CYCLE
---==================================================
 
 local MainCycleBusy = false
 local MainCycleTriggered = false
@@ -368,8 +370,6 @@ local function StartMainCycle()
                 RequestLocalReset()
             end
         else
-            -- Do not reset the main if Skill 4 failed.
-            -- Allow another attempt on a later alt death.
             MainCycleTriggered = false
         end
 
@@ -406,10 +406,6 @@ local function PrepareMainCycle(char)
         end
     end)
 end
-
---==================================================
--- WATCH ALT HEALTH
---==================================================
 
 local WatchedAltCharacters = {}
 
@@ -473,10 +469,6 @@ local function BindAltPlayer(player)
         WatchAltCharacter(player, player.Character)
     end
 end
-
---==================================================
--- ALT RESET AFTER MAIN SPAWNS
---==================================================
 
 local LastScheduledMainCharacter = nil
 local AltResetScheduled = false
@@ -548,10 +540,6 @@ local function BindMainPlayer(player)
     end
 end
 
---==================================================
--- CHARACTER SPAWN HANDLING
---==================================================
-
 local function HandleCharacterSpawn(char)
     CharacterGeneration += 1
     local generation = CharacterGeneration
@@ -582,6 +570,15 @@ local function HandleCharacterSpawn(char)
 
                 if IsAlt then
                     DisableCollisions(char)
+
+                    if not CountedDeathHumanoids[humanoid] then
+                        CountedDeathHumanoids[humanoid] = true
+
+                        humanoid.Died:Connect(function()
+                            AltDeathCount += 1
+                            UpdateFarmDisplay()
+                        end)
+                    end
                 end
 
                 RootPart.CFrame = CFrame.new(AssignedPosition)
@@ -617,10 +614,6 @@ if LocalPlayer.Character then
     HandleCharacterSpawn(LocalPlayer.Character)
 end
 
---==================================================
--- ACCOUNT BINDING
---==================================================
-
 if IsMain then
     for _, player in ipairs(Players:GetPlayers()) do
         BindAltPlayer(player)
@@ -647,91 +640,124 @@ if IsAlt then
     end)
 end
 
---==================================================
--- KILL COUNTER
---==================================================
-
 if Config.KillCounter then
     task.spawn(function()
         local playerGui = LocalPlayer:WaitForChild("PlayerGui")
 
-        local oldGui = playerGui:FindFirstChild("FarmKillCounter")
-        if oldGui then oldGui:Destroy() end
+        local oldOverlay = playerGui:FindFirstChild("FarmOverlay")
+        if oldOverlay then oldOverlay:Destroy() end
+
+        local oldCounter = playerGui:FindFirstChild("FarmKillCounter")
+        if oldCounter then oldCounter:Destroy() end
+
+        local oldInfo = playerGui:FindFirstChild("FarmInfo")
+        if oldInfo then oldInfo:Destroy() end
 
         local gui = Instance.new("ScreenGui")
-        gui.Name = "FarmKillCounter"
+        gui.Name = "FarmOverlay"
         gui.ResetOnSpawn = false
+        gui.IgnoreGuiInset = true
+        gui.DisplayOrder = 10000
+        gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
         gui.Parent = playerGui
 
+        local background = Instance.new("Frame")
+        background.Name = "Background"
+        background.Size = UDim2.fromScale(1, 1)
+        background.Position = UDim2.fromScale(0, 0)
+        background.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
+        background.BackgroundTransparency = 0
+        background.BorderSizePixel = 0
+        background.Active = false
+        background.Selectable = false
+        background.Parent = gui
+
         local label = Instance.new("TextLabel")
-        label.Name = "KillCounter"
-        label.AnchorPoint = Vector2.new(1, 0)
-        label.Position = UDim2.new(1, -20, 0, 20)
-        label.Size = UDim2.new(0, 220, 0, 35)
+        label.Name = "FarmStatus"
+        label.AnchorPoint = Vector2.new(0.5, 0.5)
+        label.Position = UDim2.fromScale(0.5, 0.5)
+        label.Size = UDim2.new(0.9, 0, 0, 70)
         label.BackgroundTransparency = 1
         label.BorderSizePixel = 0
         label.TextColor3 = Color3.fromRGB(255, 255, 255)
-        label.TextSize = 18
+        label.TextStrokeTransparency = 1
+        label.TextSize = 32
+        label.TextScaled = true
         label.Font = Enum.Font.GothamBold
-        label.TextXAlignment = Enum.TextXAlignment.Right
-        label.Text = "Farmed Kills: 0"
-        label.Parent = gui
+        label.TextXAlignment = Enum.TextXAlignment.Center
+        label.TextYAlignment = Enum.TextYAlignment.Center
+        label.Parent = background
 
-        local kills
+        local textConstraint = Instance.new("UITextSizeConstraint")
+        textConstraint.MinTextSize = 18
+        textConstraint.MaxTextSize = 36
+        textConstraint.Parent = label
 
-        while not kills do
-            local stats = LocalPlayer:FindFirstChild("leaderstats")
-            kills = stats and stats:FindFirstChild("Kills")
-            RunService.Heartbeat:Wait()
-        end
+        FarmOverlayLabel = label
+        UpdateFarmDisplay()
 
-        local startingKills = kills.Value
-
-        local function UpdateCounter()
-            label.Text = "Farmed Kills: "
-                .. tostring(math.max(0, kills.Value - startingKills))
-        end
-
-        UpdateCounter()
-        kills:GetPropertyChangedSignal("Value"):Connect(UpdateCounter)
+        local credits = Instance.new("TextLabel")
+        credits.Name = "Credits"
+        credits.AnchorPoint = Vector2.new(0, 1)
+        credits.Position = UDim2.new(0, 12, 1, -12)
+        credits.Size = UDim2.new(0.95, 0, 0, 42)
+        credits.BackgroundTransparency = 1
+        credits.BorderSizePixel = 0
+        credits.Text = "DISCORD.GG/MCJGKXRHGP\nCREDITS TO REVENANG FOR ANTI BAN SCRIPT"
+        credits.TextColor3 = Color3.fromRGB(255, 255, 255)
+        credits.TextSize = 13
+        credits.Font = Enum.Font.GothamMedium
+        credits.TextXAlignment = Enum.TextXAlignment.Left
+        credits.TextYAlignment = Enum.TextYAlignment.Bottom
+        credits.Parent = background
     end)
 end
 
---==================================================
--- CREDITS
---==================================================
+if (IsMain or IsAlt) and (Config.KillCounter or KillCaps > 0) then
+    task.spawn(function()
+        local mainPlayer
+        local kills
 
-task.spawn(function()
-    local playerGui = LocalPlayer:WaitForChild("PlayerGui")
+        repeat
+            mainPlayer = IsMain and LocalPlayer or FindPlayer(MainAccount)
 
-    local oldGui = playerGui:FindFirstChild("FarmInfo")
-    if oldGui then oldGui:Destroy() end
+            if mainPlayer then
+                local stats = mainPlayer:FindFirstChild("leaderstats")
+                kills = stats and stats:FindFirstChild("Kills")
+            end
 
-    local gui = Instance.new("ScreenGui")
-    gui.Name = "FarmInfo"
-    gui.ResetOnSpawn = false
-    gui.IgnoreGuiInset = true
-    gui.Parent = playerGui
+            if not kills then
+                task.wait(0.2)
+            end
+        until kills
 
-    local label = Instance.new("TextLabel")
-    label.Name = "Credits"
-    label.AnchorPoint = Vector2.new(0, 1)
-    label.Position = UDim2.new(0, 12, 1, -12)
-    label.Size = UDim2.new(0, 350, 0, 42)
-    label.BackgroundTransparency = 1
-    label.BorderSizePixel = 0
-    label.Text = "discord.gg/mCjGKXrhgp\nCredits to revenang for anti ban script"
-    label.TextColor3 = Color3.fromRGB(255, 255, 255)
-    label.TextSize = 13
-    label.Font = Enum.Font.GothamMedium
-    label.TextXAlignment = Enum.TextXAlignment.Left
-    label.TextYAlignment = Enum.TextYAlignment.Bottom
-    label.Parent = gui
-end)
+        local startingKills = kills.Value
 
---==================================================
--- AUTO EMOTE / CHARACTER SWITCH
---==================================================
+        if IsMain then
+            FarmedKills = 0
+            UpdateFarmDisplay()
+        end
+
+        local capTriggered = false
+
+        local function UpdateCounter()
+            local currentFarmedKills = math.max(0, kills.Value - startingKills)
+
+            if IsMain and Config.KillCounter then
+                FarmedKills = currentFarmedKills
+                UpdateFarmDisplay()
+            end
+
+            if KillCaps > 0 and not capTriggered and currentFarmedKills >= KillCaps then
+                capTriggered = true
+                LocalPlayer:Kick("KILLCAP REACHED!")
+            end
+        end
+
+        kills:GetPropertyChangedSignal("Value"):Connect(UpdateCounter)
+        UpdateCounter()
+    end)
+end
 
 if Config.AutoEmoteAndSwitch then
     task.spawn(function()
@@ -739,23 +765,19 @@ if Config.AutoEmoteAndSwitch then
             local source = game:HttpGet(Config.AutoScriptURL)
 
             if not source or source == "" then
-                error("Auto script source is empty")
+                error("Source is empty, tell the owner.")
             end
 
             local loaded = loadstring(source)
 
             if not loaded then
-                error("Could not compile auto script")
+                error("failed to load another script, contact the owner to get this fixed.")
             end
 
             loaded()
         end)
     end)
 end
-
---==================================================
--- ALT POSITION MAINTENANCE
---==================================================
 
 task.spawn(function()
     while true do
