@@ -57,8 +57,8 @@ local Config = {
     SkillKey = Enum.KeyCode.Four,
     MobileSkillName = "Jet Dive",
     MobileButtonSearchTimeout = 8,
-    SkillWaitBeforeReset = 2.6,
-    CycleWaitAfterMainSpawn = 2.9,
+    SkillWaitBeforeReset = 2.8,
+    CycleWaitAfterMainSpawn = 2.7,
     KeyPressDuration = 0.12,
 }
 
@@ -662,15 +662,16 @@ if Config.KillCounter and (IsMain or IsAlt) then
         gui.Parent = playerGui
 
         local background = Instance.new("Frame")
-        background.Name = "Background"
+        background.Name = "BlackScreen"
         background.Size = UDim2.fromScale(1, 1)
         background.Position = UDim2.fromScale(0, 0)
         background.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
-        background.BackgroundTransparency = IsMain and 0 or 1
+        background.BackgroundTransparency = 0
         background.BorderSizePixel = 0
         background.Active = false
         background.Selectable = false
-        background.Visible = true
+        background.ZIndex = 1
+        background.Visible = IsMain
         background.Parent = gui
 
         local label = Instance.new("TextLabel")
@@ -687,7 +688,8 @@ if Config.KillCounter and (IsMain or IsAlt) then
         label.Font = Enum.Font.GothamBold
         label.TextXAlignment = Enum.TextXAlignment.Center
         label.TextYAlignment = Enum.TextYAlignment.Center
-        label.Parent = background
+        label.ZIndex = 2
+        label.Parent = gui
 
         local textConstraint = Instance.new("UITextSizeConstraint")
         textConstraint.MinTextSize = 18
@@ -697,28 +699,25 @@ if Config.KillCounter and (IsMain or IsAlt) then
         FarmOverlayLabel = label
         UpdateFarmDisplay()
 
-        local credits = Instance.new("TextLabel")
-        credits.Name = "Credits"
-        credits.AnchorPoint = Vector2.new(0, 1)
-        credits.Position = UDim2.new(0, 12, 1, -12)
-        credits.Size = UDim2.new(0.95, 0, 0, 42)
-        credits.BackgroundTransparency = 1
-        credits.BorderSizePixel = 0
-        credits.Text = "DISCORD.GG/MCJGKXRHGP\nCREDITS TO REVENANG FOR ANTI BAN SCRIPT"
-        credits.TextColor3 = Color3.fromRGB(255, 255, 255)
-        credits.TextSize = 13
-        credits.Font = Enum.Font.GothamMedium
-        credits.TextXAlignment = Enum.TextXAlignment.Left
-        credits.TextYAlignment = Enum.TextYAlignment.Bottom
-        credits.Parent = background
-
         if IsMain then
+            local credits = Instance.new("TextLabel")
+            credits.Name = "Credits"
+            credits.AnchorPoint = Vector2.new(0, 1)
+            credits.Position = UDim2.new(0, 12, 1, -12)
+            credits.Size = UDim2.new(0.95, 0, 0, 42)
+            credits.BackgroundTransparency = 1
+            credits.BorderSizePixel = 0
+            credits.Text = "DISCORD.GG/MCJGKXRHGP\nCREDITS TO REVENANG FOR ANTI BAN SCRIPT"
+            credits.TextColor3 = Color3.fromRGB(255, 255, 255)
+            credits.TextSize = 13
+            credits.Font = Enum.Font.GothamMedium
+            credits.TextXAlignment = Enum.TextXAlignment.Left
+            credits.TextYAlignment = Enum.TextYAlignment.Bottom
+            credits.ZIndex = 2
+            credits.Parent = gui
+
             if SharedEnv.BlackScreen == nil then
                 SharedEnv.BlackScreen = true
-            end
-
-            local function ApplyBlackScreen()
-                background.Visible = SharedEnv.BlackScreen == true
             end
 
             local toggle = Instance.new("TextButton")
@@ -732,25 +731,24 @@ if Config.KillCounter and (IsMain or IsAlt) then
             toggle.TextSize = 14
             toggle.Font = Enum.Font.GothamBold
             toggle.AutoButtonColor = true
-            toggle.ZIndex = 10
+            toggle.ZIndex = 3
             toggle.Parent = gui
 
             local corner = Instance.new("UICorner")
             corner.CornerRadius = UDim.new(0, 6)
             corner.Parent = toggle
 
-            local function UpdateToggleText()
+            local function ApplyBlackScreen()
+                background.Visible = SharedEnv.BlackScreen == true
                 toggle.Text = SharedEnv.BlackScreen and "BLACK SCREEN: ON" or "BLACK SCREEN: OFF"
             end
 
             toggle.Activated:Connect(function()
                 SharedEnv.BlackScreen = not (SharedEnv.BlackScreen == true)
                 ApplyBlackScreen()
-                UpdateToggleText()
             end)
 
             ApplyBlackScreen()
-            UpdateToggleText()
         end
     end)
 end
