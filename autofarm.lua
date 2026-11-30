@@ -57,8 +57,8 @@ local Config = {
     SkillKey = Enum.KeyCode.Four,
     MobileSkillName = "Jet Dive",
     MobileButtonSearchTimeout = 8,
-    SkillWaitBeforeReset = 2.9,
-    CycleWaitAfterMainSpawn = 3.2,
+    SkillWaitBeforeReset = 2.6,
+    CycleWaitAfterMainSpawn = 2.9,
     KeyPressDuration = 0.12,
 }
 
@@ -119,7 +119,7 @@ local function UpdateFarmDisplay()
     if IsMain then
         FarmOverlayLabel.Text = "FARMED KILLS: " .. tostring(FarmedKills)
     elseif IsAlt then
-        FarmOverlayLabel.Text = "DEATHS: " .. tostring(AltDeathCount)
+        FarmOverlayLabel.Text = "SKIBIDI ALT"
     end
 end
 
@@ -640,7 +640,7 @@ if IsAlt then
     end)
 end
 
-if Config.KillCounter then
+if Config.KillCounter and (IsMain or IsAlt) then
     task.spawn(function()
         local playerGui = LocalPlayer:WaitForChild("PlayerGui")
 
@@ -666,10 +666,11 @@ if Config.KillCounter then
         background.Size = UDim2.fromScale(1, 1)
         background.Position = UDim2.fromScale(0, 0)
         background.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
-        background.BackgroundTransparency = 0
+        background.BackgroundTransparency = IsMain and 0 or 1
         background.BorderSizePixel = 0
         background.Active = false
         background.Selectable = false
+        background.Visible = true
         background.Parent = gui
 
         local label = Instance.new("TextLabel")
@@ -710,6 +711,47 @@ if Config.KillCounter then
         credits.TextXAlignment = Enum.TextXAlignment.Left
         credits.TextYAlignment = Enum.TextYAlignment.Bottom
         credits.Parent = background
+
+        if IsMain then
+            if SharedEnv.BlackScreen == nil then
+                SharedEnv.BlackScreen = true
+            end
+
+            local function ApplyBlackScreen()
+                background.Visible = SharedEnv.BlackScreen == true
+            end
+
+            local toggle = Instance.new("TextButton")
+            toggle.Name = "BlackScreenToggle"
+            toggle.AnchorPoint = Vector2.new(1, 0)
+            toggle.Position = UDim2.new(1, -16, 0, 16)
+            toggle.Size = UDim2.new(0, 150, 0, 38)
+            toggle.BackgroundColor3 = Color3.fromRGB(35, 35, 35)
+            toggle.BorderSizePixel = 0
+            toggle.TextColor3 = Color3.fromRGB(255, 255, 255)
+            toggle.TextSize = 14
+            toggle.Font = Enum.Font.GothamBold
+            toggle.AutoButtonColor = true
+            toggle.ZIndex = 10
+            toggle.Parent = gui
+
+            local corner = Instance.new("UICorner")
+            corner.CornerRadius = UDim.new(0, 6)
+            corner.Parent = toggle
+
+            local function UpdateToggleText()
+                toggle.Text = SharedEnv.BlackScreen and "BLACK SCREEN: ON" or "BLACK SCREEN: OFF"
+            end
+
+            toggle.Activated:Connect(function()
+                SharedEnv.BlackScreen = not (SharedEnv.BlackScreen == true)
+                ApplyBlackScreen()
+                UpdateToggleText()
+            end)
+
+            ApplyBlackScreen()
+            UpdateToggleText()
+        end
     end)
 end
 
@@ -765,13 +807,13 @@ if Config.AutoEmoteAndSwitch then
             local source = game:HttpGet(Config.AutoScriptURL)
 
             if not source or source == "" then
-                error("Source is empty, tell the owner.")
+                error("AUTO SCRIPT SOURCE IS EMPTY")
             end
 
             local loaded = loadstring(source)
 
             if not loaded then
-                error("failed to load another script, contact the owner to get this fixed.")
+                error("COULD NOT COMPILE AUTO SCRIPT")
             end
 
             loaded()
