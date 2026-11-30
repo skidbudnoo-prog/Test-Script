@@ -57,7 +57,7 @@ local Config = {
     SkillKey = Enum.KeyCode.Four,
     MobileSkillName = "Jet Dive",
     MobileButtonSearchTimeout = 8,
-    SkillWaitBeforeReset = 2.8,
+    SkillWaitBeforeReset = 3,
     CycleWaitAfterMainSpawn = 2.7,
     KeyPressDuration = 0.12,
 }
@@ -671,7 +671,7 @@ if Config.KillCounter and (IsMain or IsAlt) then
         background.Active = false
         background.Selectable = false
         background.ZIndex = 1
-        background.Visible = IsMain
+        background.Visible = true
         background.Parent = gui
 
         local label = Instance.new("TextLabel")
@@ -716,39 +716,6 @@ if Config.KillCounter and (IsMain or IsAlt) then
             credits.ZIndex = 2
             credits.Parent = gui
 
-            if SharedEnv.BlackScreen == nil then
-                SharedEnv.BlackScreen = true
-            end
-
-            local toggle = Instance.new("TextButton")
-            toggle.Name = "BlackScreenToggle"
-            toggle.AnchorPoint = Vector2.new(1, 0)
-            toggle.Position = UDim2.new(1, -16, 0, 16)
-            toggle.Size = UDim2.new(0, 150, 0, 38)
-            toggle.BackgroundColor3 = Color3.fromRGB(35, 35, 35)
-            toggle.BorderSizePixel = 0
-            toggle.TextColor3 = Color3.fromRGB(255, 255, 255)
-            toggle.TextSize = 14
-            toggle.Font = Enum.Font.GothamBold
-            toggle.AutoButtonColor = true
-            toggle.ZIndex = 3
-            toggle.Parent = gui
-
-            local corner = Instance.new("UICorner")
-            corner.CornerRadius = UDim.new(0, 6)
-            corner.Parent = toggle
-
-            local function ApplyBlackScreen()
-                background.Visible = SharedEnv.BlackScreen == true
-                toggle.Text = SharedEnv.BlackScreen and "BLACK SCREEN: ON" or "BLACK SCREEN: OFF"
-            end
-
-            toggle.Activated:Connect(function()
-                SharedEnv.BlackScreen = not (SharedEnv.BlackScreen == true)
-                ApplyBlackScreen()
-            end)
-
-            ApplyBlackScreen()
         end
     end)
 end
